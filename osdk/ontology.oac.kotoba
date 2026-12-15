@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-eth
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.ethiopiamarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-eth")
+  (:iri-base "https://itonami.cloud/ns/ethiopia-market-entry-compliance#")
+
+  (class :ethiopia-market-entry-compliance/MarketEntryEntity
+    (:extends [:kotoba/Resource])
+    (:implements [:ethiopia-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :ethiopia-market-entry-compliance/entityId)
+    (:required [:ethiopia-market-entry-compliance/entityId :ethiopia-market-entry-compliance/legalName :ethiopia-market-entry-compliance/tinNumber :ethiopia-market-entry-compliance/tinVerified :ethiopia-market-entry-compliance/registrationDate :ethiopia-market-entry-compliance/sectorCode])
+    (:invariant "The governor must record a decision for every phase transition; no phase may advance without a governorDecision.")
+    (:meaning "governor"))
+
+  (class :ethiopia-market-entry-compliance/StatuteRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:ethiopia-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :ethiopia-market-entry-compliance/statuteId)
+    (:required [:ethiopia-market-entry-compliance/statuteId :ethiopia-market-entry-compliance/statuteTitle :ethiopia-market-entry-compliance/issuingAuthority :ethiopia-market-entry-compliance/sourceUrl :ethiopia-market-entry-compliance/retrievedAt :ethiopia-market-entry-compliance/effectiveDate :ethiopia-market-entry-compliance/entityId])
+    (:invariant "Every CultureCatalogEntry must have a non-null sourceUrl and retrievedAt; entries without a spec-basis must never be created.")
+    (:meaning "provenance-guard"))
+
+  (class :ethiopia-market-entry-compliance/CultureCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:ethiopia-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :ethiopia-market-entry-compliance/catalogEntryId)
+    (:required [:ethiopia-market-entry-compliance/catalogEntryId :ethiopia-market-entry-compliance/iso3166Code :ethiopia-market-entry-compliance/category :ethiopia-market-entry-compliance/name :ethiopia-market-entry-compliance/summary :ethiopia-market-entry-compliance/sourceUrl :ethiopia-market-entry-compliance/retrievedAt])
+    (:invariant "An entity cannot proceed past the document-review phase unless tinVerified is true.")
+    (:meaning "verification-invariant"))
+
+  (class :ethiopia-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:ethiopia-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :ethiopia-market-entry-compliance/phaseId)
+    (:required [:ethiopia-market-entry-compliance/phaseId :ethiopia-market-entry-compliance/phaseName :ethiopia-market-entry-compliance/status :ethiopia-market-entry-compliance/startedAt :ethiopia-market-entry-compliance/completedAt :ethiopia-market-entry-compliance/governorDecision :ethiopia-market-entry-compliance/entityId :ethiopia-market-entry-compliance/statuteId])
+    (:invariant "A CultureFactsSnapshot with immutable=true must never be modified after generation; only new snapshots may be created.")
+    (:meaning "immutability-guard"))
+
+  (class :ethiopia-market-entry-compliance/ComplianceRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:ethiopia-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :ethiopia-market-entry-compliance/registryId)
+    (:required [:ethiopia-market-entry-compliance/registryId :ethiopia-market-entry-compliance/iso3166Code :ethiopia-market-entry-compliance/totalEntities :ethiopia-market-entry-compliance/lastSyncedAt :ethiopia-market-entry-compliance/active :ethiopia-market-entry-compliance/phaseId])
+    (:invariant "The ComplianceRegistry lastSyncedAt must always be more recent than the most recent phase transition it governs.")
+    (:meaning "sync-invariant"))
+
+  (class :ethiopia-market-entry-compliance/CultureFactsSnapshot
+    (:extends [:kotoba/Resource])
+    (:implements [:ethiopia-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :ethiopia-market-entry-compliance/snapshotId)
+    (:required [:ethiopia-market-entry-compliance/snapshotId :ethiopia-market-entry-compliance/generatedAt :ethiopia-market-entry-compliance/entryCount :ethiopia-market-entry-compliance/sourceCatalogVersion :ethiopia-market-entry-compliance/immutable :ethiopia-market-entry-compliance/catalogEntryId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable snapshot of the culture facts catalog, derived from the source-of-truth catalog and regenerated for downstream consumption."))
+
+  (relation :ethiopia-market-entry-compliance/entityHasPhase
+    (:from :ethiopia-market-entry-compliance/MarketEntryEntity)
+    (:to :ethiopia-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :ethiopia-market-entry-compliance/entityId))
+
+  (relation :ethiopia-market-entry-compliance/phaseGovernedByRegistry
+    (:from :ethiopia-market-entry-compliance/MarketEntryPhase)
+    (:to :ethiopia-market-entry-compliance/ComplianceRegistry)
+    (:foreign-key :ethiopia-market-entry-compliance/phaseId))
+
+  (relation :ethiopia-market-entry-compliance/entitySubjectToStatute
+    (:from :ethiopia-market-entry-compliance/MarketEntryEntity)
+    (:to :ethiopia-market-entry-compliance/StatuteRecord)
+    (:foreign-key :ethiopia-market-entry-compliance/entityId))
+
+  (relation :ethiopia-market-entry-compliance/catalogEntryInSnapshot
+    (:from :ethiopia-market-entry-compliance/CultureCatalogEntry)
+    (:to :ethiopia-market-entry-compliance/CultureFactsSnapshot)
+    (:foreign-key :ethiopia-market-entry-compliance/catalogEntryId))
+
+  (relation :ethiopia-market-entry-compliance/statuteInfluencesPhase
+    (:from :ethiopia-market-entry-compliance/StatuteRecord)
+    (:to :ethiopia-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :ethiopia-market-entry-compliance/statuteId))
+
+  (action :ethiopia-market-entry-compliance/register-market-entry-entity
+    (:target :ethiopia-market-entry-compliance/MarketEntryEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new market-entry entity record with initial registration data and TIN verification status."))
+
+  (action :ethiopia-market-entry-compliance/verify-tin-number
+    (:target :ethiopia-market-entry-compliance/MarketEntryEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Triggers verification of the entity's TIN against the Ethiopian tax authority and updates the tinVerified flag."))
+
+  (action :ethiopia-market-entry-compliance/advance-market-entry-phase
+    (:target :ethiopia-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Moves a market-entry phase to the next stage, recording the governor decision and completion timestamp."))
+
+  (action :ethiopia-market-entry-compliance/ingest-culture-catalog-entry
+    (:target :ethiopia-market-entry-compliance/CultureCatalogEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Adds a new culture catalog entry with mandatory source URL and retrieval timestamp, enforcing the no-fabrication rule."))
+
+  (action :ethiopia-market-entry-compliance/generate-culture-facts-snapshot
+    (:target :ethiopia-market-entry-compliance/CultureFactsSnapshot)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Regenerates an immutable snapshot from the culture facts catalog source of truth, never hand-edited."))
+
+)
